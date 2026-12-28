@@ -5,6 +5,8 @@ import json
 import shutil
 import subprocess
 import tempfile
+import threading
+import time
 import unittest
 from pathlib import Path
 
@@ -13,7 +15,14 @@ import logger
 HERE = Path(__file__).parent
 FOX = "!a1b2c3d4"
 GOOD = {"id": 1, "from": 0xA1B2C3D4, "fromId": FOX, "hopStart": 3, "hopLimit": 3, "rxRssi": -80}
-CASES = [GOOD] + [{**GOOD, **change} for change in (
+# How a Range Test ping arrives: the library leaves out both hop fields because they are 0.
+PING = {"id": 2, "from": 0xA1B2C3D4, "fromId": FOX, "rxRssi": -70, "decoded": {"portnum": "RANGE_TEST_APP"}}
+PINGS_OK = [PING, {**PING, "hopStart": 0, "hopLimit": 0}, {**PING, "hopStart": 3, "hopLimit": 3}]
+PINGS_BAD = [{**PING, **change} for change in (
+    {"hopStart": 3}, {"hopStart": 3, "hopLimit": 2}, {"hopLimit": 2}, {"fromId": "!0badcafe"}, {"viaMqtt": True},
+    {"rxRssi": None}, {"decoded": {"portnum": "TEXT_MESSAGE_APP"}}, {"decoded": {}}, {"decoded": None},
+)]
+CASES = PINGS_OK + PINGS_BAD + [GOOD] + [{**GOOD, **change} for change in (
     {"fromId": "!0badcafe"}, {"viaMqtt": True}, {"viaMQTT": True}, {"hopLimit": 2}, {"hopStart": 0, "hopLimit": 0},
     {"hopStart": 8, "hopLimit": 8}, {"hopStart": None}, {"hopLimit": None}, {"hopStart": 7, "hopLimit": 7},
     {"rxRssi": 0}, {"rxRssi": -160}, {"rxRssi": -161}, {"rxRssi": None}, {"rxRssi": -80.5}, {"hopStart": True, "hopLimit": True},
@@ -60,6 +69,7 @@ class LoggerTest(unittest.TestCase):
     def test_live_session_files_match_and_survive_without_closing(self):
         with tempfile.TemporaryDirectory() as folder, contextlib.redirect_stdout(io.StringIO()):
             session = logger.Session(logger.Round(FOX), Path(folder))
+            session.settle(0, 0)
             try:
                 session.command("stop 9 9")
                 session.command("drop")
@@ -76,6 +86,72 @@ class LoggerTest(unittest.TestCase):
                 self.assertNotIn("secret", raw)
             finally:
                 session.close()
+
+    def test_zero_hop_range_test_pings(self):
+        for packet in PINGS_OK:
+            self.assertEqual(logger.direct_reading(packet, FOX), (-70, None), packet)
+        for packet in PINGS_BAD:
+            self.assertIsNone(logger.direct_reading(packet, FOX)[0], packet)
+
+    def test_range_test_ping_survives_replay(self):
+        with tempfile.TemporaryDirectory() as folder, contextlib.redirect_stdout(io.StringIO()):
+            session = logger.Session(logger.Round(FOX), Path(folder))
+            session.settle(0, 0)
+            session.command("stop 0 0")
+            session.packet(PING)
+            session.close()
+            raw = Path(session.raw.name).read_text(encoding="utf-8")
+            self.assertEqual(session.round.stops[0]["direct_dbm"], [-70])
+            self.assertEqual(logger.replay(raw.splitlines())[0].team_json(), session.round.team_json())
+
+    def test_stored_packets_never_reach_a_stop(self):
+        with tempfile.TemporaryDirectory() as folder, contextlib.redirect_stdout(io.StringIO()) as screen:
+            session = logger.Session(logger.Round(FOX), Path(folder))
+            with self.assertRaises(ValueError):
+                session.command("stop 0 0")
+            # A burst that is still arriving when the minimum wait is over.
+            burst = threading.Thread(target=lambda: [
+                (session.packet({**PING, "id": 100 + n}), time.sleep(0.05)) for n in range(10)])
+            burst.start()
+            session.settle(least=0.1, quiet=0.3, most=5)
+            burst.join()
+            session.command("stop 0 0")
+            session.packet({**PING, "id": 105})  # a stored packet heard again
+            session.packet({**PING, "id": 200, "rxRssi": -44})
+            session.close()
+            raw = Path(session.raw.name).read_text(encoding="utf-8")
+            self.assertEqual(session.round.stops[0]["direct_dbm"], [-44])
+            self.assertEqual(logger.replay(raw.splitlines())[0].team_json(), session.round.team_json())
+            self.assertIn("Ignored 10 packets", screen.getvalue())
+
+    def test_settle_gives_up_if_the_burst_never_ends(self):
+        with tempfile.TemporaryDirectory() as folder, contextlib.redirect_stdout(io.StringIO()):
+            session = logger.Session(logger.Round(FOX), Path(folder))
+            with self.assertRaises(ValueError):
+                session.settle(least=0, quiet=9, most=0.2)
+            session.close()
+
+    def test_too_close_warning(self):
+        near = {k: v for k, v in GOOD.items() if k != "rxRssi"}  # an RSSI of 0 arrives as a missing field
+        relayed = {**near, "hopLimit": 2}
+        for packets, warns_now, warns_at_end in (
+            ([near], True, True), ([{**near, "rxRssi": 0}], True, True), ([near, {**GOOD, "id": 2}], True, False),
+            ([GOOD], False, False), ([relayed], False, False), ([{**near, "fromId": "!0badcafe"}], False, False), ([], False, False),
+        ):
+            with self.subTest(packets=packets), tempfile.TemporaryDirectory() as folder:
+                screen = io.StringIO()
+                with contextlib.redirect_stdout(screen):
+                    session = logger.Session(logger.Round(FOX), Path(folder))
+                    session.settle(0, 0)
+                    session.command("stop 5 5")
+                    for packet in packets:
+                        session.packet(packet)
+                    session.command("done")
+                    session.close()
+                self.assertEqual("VERY CLOSE" in screen.getvalue(), warns_now)
+                self.assertEqual("fox WAS heard" in screen.getvalue(), warns_at_end)
+                # The shared format gains no extra fields.
+                self.assertEqual(set(session.round.team_json()["stops"][0]), {"car", "east_m", "north_m", "direct_dbm"})
 
     @unittest.skipUnless(shutil.which("node"), "Node.js not installed")
     def test_same_decisions_as_stops_js(self):

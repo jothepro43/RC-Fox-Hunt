@@ -1,9 +1,11 @@
 // Capture interface. Accept only a packet from the known transmitter with positive
-// starting hop count and reliable hop metadata. Reject ambiguous zero-start cases.
+// starting hop count and reliable hop metadata. Reject ambiguous zero-start cases,
+// except Range Test pings: those are sent with no hops, so no radio relays them.
 function directReading(packet, foxId) {
   if(!packet || typeof foxId!=='string' || !foxId || packet.fromId!==foxId || packet.viaMqtt || packet.viaMQTT) return null;
   const {hopStart,hopLimit,rxRssi}=packet;
-  if(!Number.isInteger(hopStart)||hopStart<1||hopStart>7||hopLimit!==hopStart) return null;
+  const zeroHopPing=(packet.portnum||packet.decoded?.portnum)==='RANGE_TEST_APP'&&!hopStart&&!hopLimit;
+  if(!zeroHopPing&&(!Number.isInteger(hopStart)||hopStart<1||hopStart>7||hopLimit!==hopStart)) return null;
   return Number.isInteger(rxRssi)&&rxRssi<0&&rxRssi>=-160?rxRssi:null;
 }
 function validateStop(s){
