@@ -12,8 +12,8 @@ We have **two working radios**, so we'll run **one fox and one search car**. We 
 |---|---|---|
 | Muzi Works Base Duo | Meshtastic base board with dual-band LoRa | [Meshtastic device page](https://meshtastic.org/docs/hardware/devices/muziworks/muzi-base/) |
 | faketec v4 | DIY nRF52840 Meshtastic node with a Heltec HT-RA62 (SX1262) LoRa module | Sub-GHz only, so the Base Duo must use the same sub-GHz band |
-
-> **Question for Mark:** What type of Meshtastic device do you have? Add the model and LoRa module to this table so we know if we have a third radio.
+| Heltec V3 (Mark) | ESP32-S3 board with an SX1262 LoRa radio | Sub-GHz only. [Meshtastic device page](https://meshtastic.org/docs/hardware/devices/heltec-automation/lora32/#v3v31) |
+| Heltec V4 (Mark) | ESP32-S3 board with an SX1262 LoRa radio | Sub-GHz only. Node name: Fox. [Meshtastic device page](https://meshtastic.org/docs/hardware/devices/heltec-automation/lora32/#v4) |
 
 **[Open the offline field log](./RC-Fox-Hunt.html)** · Save the HTML beside this brief and open it in a browser. Try **Practice lap**, then **New field round**. Enter stops manually or import a compatible JSON file. **Save JSON** before closing. The field log runs locally and has no live radio connection.
 
