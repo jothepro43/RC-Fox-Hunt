@@ -2,9 +2,9 @@
 
 **Joseph · Jacob · Mark**  |  Build day on the farm
 
-**Can an RC car find a hidden radio using only signal strength?** One of us hides a Meshtastic transmitter, the *fox*. A search car then drives itself between stops. At each stop it measures the signal, updates a map and decides where to drive next. Before the reveal, we'll see whether our algorithm can beat a person looking at the same readings.
+**Can an RC car find a hidden radio using only signal strength?** One of us hides a Meshtastic transmitter, the *fox*. The RC car then drives itself between stops. At each stop it measures the signal, updates a map and decides where to drive next. Before the reveal, we'll see whether our algorithm can beat a person looking at the same readings.
 
-We have **two working radios**, so we'll run **one fox and one search car**. We can swap cars between rounds. The car controls its own steering and throttle from the first hunt. One of us holds the remote only as an emergency stop.
+**One fox, one RC car, one goal: the car finds the fox.** Everything we build (radio logging, the search algorithm and the map) serves that single car. The fox is Mark's Heltec V4, node name Fox. The car is the Traxxas Slash, carrying one receiving radio. The other radios are spares for testing. The car controls its own steering and throttle from the first hunt. One of us holds the remote only as an emergency stop.
 
 ### Our radios
 
@@ -12,8 +12,8 @@ We have **two working radios**, so we'll run **one fox and one search car**. We 
 |---|---|---|
 | Muzi Works Base Duo | Meshtastic base board with dual-band LoRa | [Meshtastic device page](https://meshtastic.org/docs/hardware/devices/muziworks/muzi-base/) |
 | faketec v4 | DIY nRF52840 Meshtastic node with a Heltec HT-RA62 (SX1262) LoRa module | Sub-GHz only, so the Base Duo must use the same sub-GHz band |
-
-> **Question for Mark:** What type of Meshtastic device do you have? Add the model and LoRa module to this table so we know if we have a third radio.
+| Heltec V3 (Mark) | ESP32-S3 board with an SX1262 LoRa radio | Sub-GHz only. [Meshtastic device page](https://meshtastic.org/docs/hardware/devices/heltec-automation/lora32/#v3v31) |
+| Heltec V4 (Mark) | ESP32-S3 board with an SX1262 LoRa radio | Sub-GHz only. Node name: Fox. [Meshtastic device page](https://meshtastic.org/docs/hardware/devices/heltec-automation/lora32/#v4) |
 
 **[Open the offline field log](./RC-Fox-Hunt.html)** · Save the HTML beside this brief and open it in a browser. Try **Practice lap**, then **New field round**. Enter stops manually or import a compatible JSON file. **Save JSON** before closing. The field log runs locally and has no live radio connection.
 
@@ -35,13 +35,13 @@ We have **two working radios**, so we'll run **one fox and one search car**. We 
 
 ## Start together, then split up
 
-First, put both radios on the table. Send one test message and confirm we can see the sender, packet ID, hop information and received signal strength (RSSI). Save a sample so everyone can build against the same data.
+First, put the fox and the car's receiver on the table. Send one test message and confirm we can see the sender, packet ID, hop information and received signal strength (RSSI). Save a sample so everyone can build against the same data.
 
 | Suggested lead | What to build in parallel | First handoff |
 | --- | --- | --- |
 | Mark · radio and logging | Set up the fox, verify direct packets and test reading Radio 2 from the UNO Q. Record raw packets locally with timestamps and stop numbers. | Three distinct readings from one parked position, plus a sample we should reject. |
 | Jacob · search algorithm | Use the sample below to rank stops. Try estimating a location from several strong stops and propose the next place to test. | A guess in meters, a next stop and a short reason. |
-| Joseph · car and map | Mount the receiver, UNO Q and power bank on the Slash or whichever car is ready. Mark the course and plot each stop on the laptop. | One slow test lap and a map that can replay the readings. |
+| Joseph · car and map | Mount the receiver, UNO Q and power bank on the Slash. Mark the course and plot each stop on the laptop. | One slow test lap and a map that can replay the readings. |
 
 Swap roles freely. Once the equipment works, choose a hider, a safety operator with the emergency stop, and a recorder. Only the hider sees the true location until the guesses are locked.
 
@@ -63,7 +63,7 @@ The chats are independent. Share decisions and sample files explicitly. A useful
 
 ## Bench checklist
 
-- [ ] Charge both radios, the RC battery and a separate power bank for the electronics. Secure the gear clear of the wheels and drivetrain. Keep the receiver antenna upright.
+- [ ] Charge the fox, the car's receiver, the RC battery and a separate power bank for the electronics. Secure the gear clear of the wheels and drivetrain. Keep the receiver antenna upright.
 - [ ] Use our own two nodes (Base Duo and faketec v4) on matching region, preset and channel. Disable fox position reports and hide old location pins. Use numbered test messages. If using Meshtastic Range Test, follow the [preset timing guidance](https://meshtastic.org/docs/configuration/module/range-test/) and stop it after the run.
 - [ ] Test the connection from **Radio 2 to the UNO Q**. If the node provides USB serial, try a data cable and a powered USB-C host hub with power delivery. Confirm the UNO Q can actually read packets while powered from the field setup. [UNO Q hardware guide](https://docs.arduino.cc/hardware/uno-q/)
 - [ ] If that connection takes too long, use a compatible phone or laptop alongside the parked receiver. Only use a view that shows the fox ID, direct path and per-packet RSSI. Skip ambiguous readings.

@@ -9,7 +9,7 @@ class Tests(unittest.TestCase):
         self.now, self.n = 1000.0, 0; self.h = Hunt(self.dir.name, "!f0", lambda: self.now)
     def fox(self, dbm, **kw):
         self.n += 1
-        self.h.packet({"fromId": "!f0", "id": self.n, "port": "RANGE_TEST_APP", "hopStart": 0, "hopLimit": 0, "rxRssi": dbm, "text": "seq", **kw})
+        self.h.packet({"fromId": "!f0", "id": self.n, "portnum": "RANGE_TEST_APP", "hopStart": 0, "hopLimit": 0, "rxRssi": dbm, "text": "seq", **kw})
     def up(self): self.h.connection(True); self.now += 3
 
     def test_shared_cases(self):
@@ -54,7 +54,7 @@ class Tests(unittest.TestCase):
         for bad in (None, "3", -1, 5001, True, float("nan")):
             with self.assertRaises(ValueError): self.h.start(bad, 0)
     def test_strangers_contents_are_not_logged(self):
-        self.up(); self.h.packet({"fromId": "!aa", "id": 9, "port": "TEXT_MESSAGE_APP", "text": "private words", "rxRssi": -90})
+        self.up(); self.h.packet({"fromId": "!aa", "id": 9, "portnum": "TEXT_MESSAGE_APP", "text": "private words", "rxRssi": -90})
         with open(os.path.join(self.dir.name, "packets.jsonl")) as f: self.assertNotIn("private words", f.read())
 
 if __name__ == "__main__": unittest.main()

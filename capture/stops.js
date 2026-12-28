@@ -1,13 +1,11 @@
-// Capture interface. Accept only a packet that came straight from the known transmitter:
-//  - hopStart 1-7 with none used, or
-//  - a range-test message with 0/0. Those are sent with no hops, so nodes don't relay them.
-// Any other zero or missing hop data is ambiguous and rejected.
-// capture/hunt.py has the same rule. packet-cases.json tests both.
+// Capture interface. Accept only a packet from the known transmitter with positive
+// starting hop count and reliable hop metadata. Reject ambiguous zero-start cases,
+// except Range Test pings: those are sent with no hops, so no radio relays them.
 function directReading(packet, foxId) {
   if(!packet || typeof foxId!=='string' || !foxId || packet.fromId!==foxId || packet.viaMqtt || packet.viaMQTT) return null;
   const {hopStart,hopLimit,rxRssi}=packet;
-  if(!Number.isInteger(hopStart)||hopStart<0||hopStart>7||hopLimit!==hopStart) return null;
-  if(hopStart===0&&packet.port!=='RANGE_TEST_APP') return null;
+  const zeroHopPing=(packet.portnum||packet.decoded?.portnum)==='RANGE_TEST_APP'&&!hopStart&&!hopLimit;
+  if(!zeroHopPing&&(!Number.isInteger(hopStart)||hopStart<1||hopStart>7||hopLimit!==hopStart)) return null;
   return Number.isInteger(rxRssi)&&rxRssi<0&&rxRssi>=-160?rxRssi:null;
 }
 function validateStop(s){

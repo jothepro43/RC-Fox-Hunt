@@ -10,7 +10,7 @@ FILES = {"/": ("phone.html", "text/html"), "/search.js": ("../model/search.js", 
 def normalize(p):
     # Read hop fields from the raw packet: the library's dict drops zeros, which hides 0/0.
     raw, d = p["raw"], p.get("decoded", {})
-    return {"fromId": p.get("fromId") or f"!{getattr(raw, 'from'):08x}", "id": raw.id, "port": d.get("portnum"), "hopStart": raw.hop_start,
+    return {"fromId": p.get("fromId") or f"!{getattr(raw, 'from'):08x}", "id": raw.id, "portnum": d.get("portnum"), "hopStart": raw.hop_start,
             "hopLimit": raw.hop_limit, "rxRssi": raw.rx_rssi, "rxSnr": raw.rx_snr, "rxTime": raw.rx_time,
             "viaMqtt": raw.via_mqtt, "text": d.get("text")}
 

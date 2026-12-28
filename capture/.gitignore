@@ -1,0 +1,4 @@
+logs/
+sample-raw.json
+__pycache__/
+*.tmp

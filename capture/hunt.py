@@ -5,8 +5,9 @@ def direct_reading(p, fox):
     """RSSI in dBm if this packet came straight from the fox, else None. Same rule as stops.js."""
     if not fox or p.get("fromId") != fox or p.get("viaMqtt"): return None
     start, limit, rssi = p.get("hopStart"), p.get("hopLimit"), p.get("rxRssi")
+    if p.get("portnum") == "RANGE_TEST_APP": start, limit = start or 0, limit or 0  # the library omits zeros
     if not isinstance(start, int) or not 0 <= start <= 7 or limit != start: return None
-    if start == 0 and p.get("port") != "RANGE_TEST_APP": return None
+    if start == 0 and p.get("portnum") != "RANGE_TEST_APP": return None
     return rssi if isinstance(rssi, int) and -160 <= rssi < 0 else None
 
 class Hunt:
@@ -80,7 +81,7 @@ class Hunt:
             # Other people's packets are logged as signal data only, never their contents.
             row = {"t": round(now, 3), "stop": len(self.stops) + 1 if self.active else None, "used": used,
                    "replay": not live, "round": os.path.basename(self.path),
-                   **{k: p.get(k) for k in ("fromId", "id", "port", "hopStart", "hopLimit", "rxRssi", "rxSnr", "rxTime", "viaMqtt")}}
+                   **{k: p.get(k) for k in ("fromId", "id", "portnum", "hopStart", "hopLimit", "rxRssi", "rxSnr", "rxTime", "viaMqtt")}}
             if p.get("fromId") == self.fox: row["text"] = p.get("text")
             with open(os.path.join(self.folder, "packets.jsonl"), "a") as f:
                 f.write(json.dumps(row) + "\n"); f.flush(); os.fsync(f.fileno())
