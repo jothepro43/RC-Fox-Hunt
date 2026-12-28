@@ -6,6 +6,13 @@
 
 We have **two working radios**, so we'll run **one fox and one search car**. We can swap cars between rounds. The driver controls steering and throttle throughout the first hunt.
 
+### Our radios
+
+| Radio | Hardware | Notes |
+|---|---|---|
+| Muzi Works Base Duo | Meshtastic base board with dual-band LoRa | [Meshtastic device page](https://meshtastic.org/docs/hardware/devices/muziworks/muzi-base/) |
+| faketec v4 | DIY nRF52840 Meshtastic node with a Heltec HT-RA62 (SX1262) LoRa module | Sub-GHz only, so the Base Duo must use the same sub-GHz band |
+
 **[Open the offline field log](./RC-Fox-Hunt.html)** · Save the HTML beside this brief and open it in a browser. Try **Practice lap**, then **New field round**. Enter stops manually or import a compatible JSON file. **Save JSON** before closing. The field log runs locally and has no live radio connection.
 
 ## How it works
@@ -55,7 +62,7 @@ The chats are independent. Share decisions and sample files explicitly. A useful
 ## Bench checklist
 
 - [ ] Charge both radios, the RC battery and a separate power bank for the electronics. Secure the gear clear of the wheels and drivetrain. Keep the receiver antenna upright.
-- [ ] Use our own two nodes on matching settings. Disable fox position reports and hide old location pins. Use numbered test messages. If using Meshtastic Range Test, follow the [preset timing guidance](https://meshtastic.org/docs/configuration/module/range-test/) and stop it after the run.
+- [ ] Use our own two nodes (Base Duo and faketec v4) on matching region, preset and channel. Disable fox position reports and hide old location pins. Use numbered test messages. If using Meshtastic Range Test, follow the [preset timing guidance](https://meshtastic.org/docs/configuration/module/range-test/) and stop it after the run.
 - [ ] Test the connection from **Radio 2 to the UNO Q**. If the node provides USB serial, try a data cable and a powered USB-C host hub with power delivery. Confirm the UNO Q can actually read packets while powered from the field setup. [UNO Q hardware guide](https://docs.arduino.cc/hardware/uno-q/)
 - [ ] If that connection takes too long, use a compatible phone or laptop alongside the parked receiver. Only use a view that shows the fox ID, direct path and per-packet RSSI. Skip ambiguous readings.
 - [ ] Compare stationary readings with the car electronics off and on. Then disconnect Wi-Fi and verify that a saved stop survives. Until automatic logging works, use the manual field log.
