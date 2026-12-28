@@ -1,0 +1,14 @@
+{"event": "round", "fox": "!a1b2c3d4", "mode": "practice", "car": 1}
+{"event": "packet", "packet": {"id": 100, "from": 2712847316, "fromId": "!a1b2c3d4", "hopStart": 3, "hopLimit": 3, "rxRssi": -70}}
+{"event": "stop", "east_m": 0, "north_m": 0}
+{"event": "packet", "packet": {"id": 101, "from": 2712847316, "fromId": "!a1b2c3d4", "hopStart": 3, "hopLimit": 3, "rxRssi": -93}}
+{"event": "packet", "packet": {"id": 101, "from": 2712847316, "fromId": "!a1b2c3d4", "hopStart": 3, "hopLimit": 3, "rxRssi": -94}}
+{"event": "packet", "packet": {"id": 102, "from": 2712847316, "fromId": "!a1b2c3d4", "hopStart": 3, "hopLimit": 2, "rxRssi": -60}}
+{"event": "packet", "packet": {"id": 103, "from": 2712847316, "fromId": "!a1b2c3d4", "hopStart": 3, "hopLimit": 3, "rxRssi": -90}}
+{"event": "packet", "packet": {"id": 104, "from": 195939070, "fromId": "!0badcafe", "hopStart": 3, "hopLimit": 3, "rxRssi": -55}}
+{"event": "packet", "packet": {"id": 105, "from": 2712847316, "fromId": "!a1b2c3d4", "hopStart": 3, "hopLimit": 3, "rxRssi": -50, "viaMqtt": true}}
+{"event": "packet", "packet": {"id": 106, "from": 2712847316, "fromId": "!a1b2c3d4", "hopLimit": 3, "rxRssi": -88}}
+{"event": "packet", "packet": {"id": 107, "from": 2712847316, "fromId": "!a1b2c3d4", "hopStart": 3, "hopLimit": 3, "rxRssi": -92}}
+{"event": "end"}
+{"event": "stop", "east_m": 30, "north_m": 0}
+{"event": "end"}
