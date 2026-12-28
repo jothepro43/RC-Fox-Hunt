@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Fox hunt · RC field log</title>
+<style>
+*{box-sizing:border-box}body{background:#eff2e9;margin:0;color:#143438;font:16px/1.4 "Segoe UI",Arial,sans-serif}header{background:#103437;color:#fffdf6;padding:22px 0}main,header>div{width:min(1100px,94%);margin:auto}h1,h2,p{margin:0}h1{font-size:30px;letter-spacing:-1px}h2{font-size:18px}header small{color:#94debf;letter-spacing:2px;font-weight:bold}.flex{display:flex;flex-wrap:wrap;gap:9px;align-items:center;justify-content:space-between}main{padding:18px 0 40px}.grid{display:grid;grid-template-columns: minmax(270px,1fr) minmax(0,1.6fr);gap:15px;margin:16px 0}section{background:#fffef9;border:1px solid #d6ddd1;border-radius:12px;padding:18px}button,input,select,.file{font:inherit;color:inherit;border-radius:7px;border:1px solid #a3b9af;padding:10px;background:white;min-height:44px;max-width:100%}button,.file{font-weight:600;cursor:pointer;font-size:14px}.file{margin:0;display:inline-flex;align-items:center}.file:focus-within{outline:3px solid #f5a450}.file input{position:absolute;opacity:0;width:1px;height:1px;min-height:1px;padding:0}button.main{background:#006759;color:white;border:0}button:disabled{opacity:.45;cursor:auto}input,select{display:block;width:100%;margin-top:4px}label{display:block;font-size:14px;font-weight:600;margin:12px 0}.pair{display:grid;grid-template-columns:1fr 1fr;gap:10px}.pair label{margin:0}.check{display:flex;gap:9px;align-items:center}.check input{width:19px;height:19px;min-height:0;flex-shrink:0}.hint,small{font-size:13px;color:#476263}.hint{margin:9px 0}.badge{background:#f7d783;color:#173f3c;font-size:13px;padding:7px 12px;font-weight:700;border-radius:6px}.result{border-left:4px solid #008770;padding:4px 10px;margin-top:12px}.result b{font-size:15px}.result div{font-size:14px}#msg{color:#934020;font-weight:600;font-size:14px;margin:8px 0}canvas{width:100%;height:300px;display:block}table{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}td,th{text-align:left;padding:10px 6px;border-bottom:1px solid #dae3de}th{font-size:12px}td:last-child{text-align:right}section>h2{margin-bottom:10px}.auto{display:flex;flex-wrap:wrap;gap:7px}#history{overflow:auto;max-height:400px}#modes{padding-bottom:4px}button:focus-visible{outline:3px solid #f59638}
+@media(max-width:720px){.grid{grid-template-columns:1fr}canvas{height:260px}section{padding:12px}td,th{padding:7px 4px}#modes{gap:12px}.flex h1{font-size:24px}}
+</style></head>
+<body><header><div class="flex"><div><small>BUILD DAY · LORA</small><h1>RC fox hunt</h1></div><span class="badge" id="mode">FIELD</span></div></header>
+<main>
+<div class="flex" id="modes"><div class="auto"><button id="practice">Practice lap</button><button id="reset">New field round</button></div><div class="auto"><label class="file">Merge JSON<input type="file" id="file" accept=".json,application/json"></label><button id="export">Save JSON</button></div></div>
+<div id="msg" role="status"></div>
+<div class="grid">
+<section><h2>Log a parked car</h2><p class="hint">Use the same southwest origin throughout the round. Record the receiver’s position, never the hiding spot.</p>
+<form id="form">
+
+<div class="pair"><label>East (m)<input id="east" type="number" min="0" max="5000" step="any" inputmode="decimal" required></label><label>North (m)<input id="north" type="number" min="0" max="5000" step="any" inputmode="decimal" required></label></div>
+<label>Direct RSSI readings (dBm)<input id="rssi" placeholder="-85, -83, -86" autocomplete="off"></label>
+<p class="hint">Use distinct fox messages at this stop. Leave blank for no verified direct packets.</p>
+<label class="check"><input type="checkbox" id="verified">I checked the fox ID and direct path for every reading.</label>
+<button class="main" style="width:100%">Add stop</button></form>
+<p class="hint">Manual entry and file import only. Save before closing or switching rounds. Results stay in this tab until exported.</p></section>
+<section><div class="flex"><h2>Search area</h2><small id="count"></small></div><canvas id="map" aria-label="Local stop positions with strongest median RSSI per car circled. See the stop list below."></canvas><p class="hint">North is up. Numbers mark stop order. A ring marks the strongest stop. × means no verified reading.</p><div id="summary"></div></section>
+</div>
+<section><div class="flex"><h2>Stops</h2><button id="undo">Undo last stop</button></div><div id="history"><table><thead><tr><th>#</th><th>Car</th><th>East m</th><th>North m</th><th>Packets</th><th>Median dBm</th></tr></thead><tbody id="list"></tbody></table></div></section>
+<p class="hint">Signal strength can change with terrain, reflections and antenna angle. The strongest stop is a baseline, not a confirmed location.</p>
+</main>
+<script>// Capture interface. Accept only a packet from the known transmitter with positive
+// starting hop count and reliable hop metadata. Reject ambiguous zero-start cases.
+function directReading(packet, foxId) {
+  if(!packet || typeof foxId!=='string' || !foxId || packet.fromId!==foxId || packet.viaMqtt || packet.viaMQTT) return null;
+  const {hopStart,hopLimit,rxRssi}=packet;
+  if(!Number.isInteger(hopStart)||hopStart<1||hopStart>7||hopLimit!==hopStart) return null;
+  return Number.isInteger(rxRssi)&&rxRssi<0&&rxRssi>=-160?rxRssi:null;
+}
+function validateStop(s){
+  if(!s||!Number.isInteger(s.car)||s.car<1||s.car>3)throw Error('Use car 1, 2 or 3.');
+  if(![s.east_m,s.north_m].every(x=>Number.isFinite(x)&&x>=0&&x<=5000))throw Error('Offsets must be between 0 and 5,000 meters.');
+  if(!Array.isArray(s.direct_dbm)||s.direct_dbm.length>100||!s.direct_dbm.every(x=>Number.isInteger(x)&&x<0&&x>=-160))throw Error('Enter negative whole dBm readings or leave empty for no direct signal.');
+  return {car:s.car,east_m:s.east_m,north_m:s.north_m,direct_dbm:[...s.direct_dbm]};
+}
+function parseLog(data){
+  if(data?.version!==1||!['practice','field'].includes(data.mode)||!Array.isArray(data.stops)||data.stops.length>500)throw Error('Expected a v1 hunt log with 500 stops or fewer.');
+  return data.stops.map(validateStop);
+}
+</script>
+<script>// Baseline only. Keep the interface when adding a new localization model.
+function median(readings){
+  const a=[...readings].sort((x,y)=>x-y),n=a.length;
+  return n?(a[Math.floor(n/2)]+a[Math.floor((n-1)/2)])/2:null;
+}
+function estimate(stops){
+  const results=[];
+  for(const car of [1,2,3]){
+    const seen=stops.filter(s=>s.car===car), valid=seen.filter(s=>s.direct_dbm.length);
+    if(!seen.length)continue;
+    const ranked=valid.map(s=>({...s,signal:median(s.direct_dbm)})).sort((a,b)=>b.signal-a.signal);
+    const best=ranked[0]||null;
+    // Never compare raw readings across cars. Different radios can have different offsets.
+    const unique=new Set(valid.map(s=>s.east_m+','+s.north_m)).size;
+    const advice=!best?'Check the receiver near the fox before hiding it again.'
+      :unique<3?'Try another stop off the line between earlier stops.'
+      :'Probe on opposite sides of the strongest stop, then turn 90° and repeat.';
+    results.push({car,best,unique,advice});
+  }
+  return results;
+}
+</script>
+<script>const el=id=>document.getElementById(id);
+const sample={"version":1,"mode":"practice","stops":[{"car":1,"east_m":0,"north_m":0,"direct_dbm":[-93,-90,-92]},{"car":1,"east_m":30,"north_m":0,"direct_dbm":[-81,-84,-82]},{"car":1,"east_m":30,"north_m":20,"direct_dbm":[-75,-71,-73]},{"car":1,"east_m":0,"north_m":20,"direct_dbm":[-88,-87,-85]}]};
+let log={version:1,mode:'field',stops:[]};
+const msg=t=>el('msg').textContent=t;
+function draw(){
+  const canvas=el('map'),ctx=canvas.getContext('2d'),d=devicePixelRatio||1;
+  const w=canvas.clientWidth,h=canvas.clientHeight;
+  canvas.width=w*d;canvas.height=h*d;ctx.scale(d,d);
+  const rows=log.stops,xmax=Math.max(30,...rows.map(s=>s.east_m)),ymax=Math.max(20,...rows.map(s=>s.north_m));
+  const unit=Math.min((w-78)/xmax,(h-76)/ymax);
+  const x=a=>40+(w-78-unit*xmax)/2+a*unit,y=b=>34+(h-76+unit*ymax)/2-b*unit;
+  ctx.fillStyle='#45615f';ctx.strokeStyle='#c9dad1';ctx.font='12px Segoe UI, sans-serif';
+  for(let i=0;i<=4;i++){
+    const a=i*xmax/4,b=i*ymax/4;
+    ctx.beginPath();ctx.moveTo(x(a),y(0));ctx.lineTo(x(a),y(ymax));
+    ctx.moveTo(x(0),y(b));ctx.lineTo(x(xmax),y(b));ctx.stroke();
+    ctx.textAlign='center';ctx.fillText(+a.toFixed(1),x(a),y(0)+30);
+    ctx.textAlign='right';ctx.fillText(+b.toFixed(1),x(0)-20,y(b)+4);
+  }
+  ctx.textAlign='left';ctx.fillText('N ↑',6,16);ctx.textAlign='right';ctx.fillText('E →',w-4,h-6);
+  ctx.beginPath();rows.forEach((s,i)=>ctx[i?'lineTo':'moveTo'](x(s.east_m),y(s.north_m)));
+  ctx.strokeStyle='#79968c';ctx.setLineDash([5,4]);ctx.stroke();ctx.setLineDash([]);
+  const best=estimate(rows)[0]?.best;
+  rows.forEach((s,i)=>{
+    const a=x(s.east_m),b=y(s.north_m),m=median(s.direct_dbm);
+    if(best&&m===best.signal){ctx.beginPath();ctx.arc(a,b,16,0,7);ctx.strokeStyle='#c36804';ctx.lineWidth=2;ctx.stroke()}
+    ctx.beginPath();ctx.arc(a,b,12,0,7);ctx.fillStyle=m===null?'#766e65':'#006759';ctx.fill();
+    ctx.fillStyle='white';ctx.font='bold 12px Segoe UI, sans-serif';ctx.textAlign='center';ctx.fillText(m===null?'×':i+1,a,b+4);
+  });
+}
+function render(){
+  const rows=log.stops;
+  el('mode').textContent=log.mode.toUpperCase();
+  el('count').textContent=rows.length+' stops · meters';
+  el('list').replaceChildren();
+  rows.forEach((s,i)=>{
+    const tr=document.createElement('tr');
+    for(const v of [i+1,s.car,s.east_m,s.north_m,s.direct_dbm.length,median(s.direct_dbm)??'—']){
+      const td=document.createElement('td');td.textContent=v;tr.append(td);
+    }
+    el('list').prepend(tr);
+  });
+  const result=estimate(rows)[0], b=result?.best;
+  el('summary').textContent=(b?'Strongest stop · '+b.east_m+' m east, '+b.north_m+' m north ('+b.signal+' dBm). ':'')+(result?.advice||'Start at the southwest marker (0, 0) or try the practice lap.');
+  el('undo').disabled=el('export').disabled=!rows.length;
+  draw();
+}
+function replace(data){
+  if(log.stops.length&&!confirm('Replace the current round? Save JSON first if you need these readings.'))return;
+  log=structuredClone(data);el('form').reset();msg('');render();
+}
+el('practice').onclick=()=>replace(sample);
+el('reset').onclick=()=>replace({version:1,mode:'field',stops:[]});
+el('undo').onclick=()=>{log.stops.pop();msg('');render()};
+el('form').onsubmit=e=>{
+  e.preventDefault();
+  try{
+    const raw=el('rssi').value.trim();
+    if(raw&&!/^-\d+(?:(?:\s*,\s*|\s+)-\d+)*$/.test(raw))throw Error('Use negative whole numbers separated by spaces or commas.');
+    if(raw&&!el('verified').checked)throw Error('Verify the fox ID and direct path before adding readings.');
+    if(log.stops.length>=500)throw Error('Save and start a new round after 500 stops.');
+    log.stops.push(validateStop({car:1,east_m:el('east').valueAsNumber,north_m:el('north').valueAsNumber,direct_dbm:raw?raw.split(/[\s,]+/).map(Number):[]}));
+    el('form').reset();msg('');render();el('east').focus();
+  }catch(err){msg(err.message)}
+};
+el('file').onchange=async e=>{
+  const f=e.target.files[0];if(!f)return;
+  try{
+    if(f.size>2000000)throw Error('File too large.');
+    const obj=JSON.parse(await f.text()),items=parseLog(obj);
+    if(!items.length||items.some(s=>s.car!==1))throw Error('Use a nonempty log for car 1.');
+    if(log.stops.length&&obj.mode!==log.mode)throw Error('Keep practice and field data separate. Start a new round first.');
+    if(log.stops.length+items.length>500)throw Error('500 stops maximum.');
+    if(log.stops.length&&!confirm('Append '+items.length+' stops? Check that these are from the same round and have not already been added.'))return;
+    log.mode=obj.mode;log.stops.push(...items);msg('');render();
+  }catch(err){msg(err.message)}finally{e.target.value=''}
+};
+el('export').onclick=()=>{
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(log,null,2)],{type:'application/json'}));
+  a.download='fox-'+log.mode+'-'+Date.now()+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000);
+};
+window.addEventListener('resize',draw);render();
+</script></body></html>

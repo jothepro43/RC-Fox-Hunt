@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Fox hunt · RC field log</title>
+<style>
+*{box-sizing:border-box}body{background:#eff2e9;margin:0;color:#143438;font:16px/1.4 "Segoe UI",Arial,sans-serif}header{background:#103437;color:#fffdf6;padding:22px 0}main,header>div{width:min(1100px,94%);margin:auto}h1,h2,p{margin:0}h1{font-size:30px;letter-spacing:-1px}h2{font-size:18px}header small{color:#94debf;letter-spacing:2px;font-weight:bold}.flex{display:flex;flex-wrap:wrap;gap:9px;align-items:center;justify-content:space-between}main{padding:18px 0 40px}.grid{display:grid;grid-template-columns: minmax(270px,1fr) minmax(0,1.6fr);gap:15px;margin:16px 0}section{background:#fffef9;border:1px solid #d6ddd1;border-radius:12px;padding:18px}button,input,select,.file{font:inherit;color:inherit;border-radius:7px;border:1px solid #a3b9af;padding:10px;background:white;min-height:44px;max-width:100%}button,.file{font-weight:600;cursor:pointer;font-size:14px}.file{margin:0;display:inline-flex;align-items:center}.file:focus-within{outline:3px solid #f5a450}.file input{position:absolute;opacity:0;width:1px;height:1px;min-height:1px;padding:0}button.main{background:#006759;color:white;border:0}button:disabled{opacity:.45;cursor:auto}input,select{display:block;width:100%;margin-top:4px}label{display:block;font-size:14px;font-weight:600;margin:12px 0}.pair{display:grid;grid-template-columns:1fr 1fr;gap:10px}.pair label{margin:0}.check{display:flex;gap:9px;align-items:center}.check input{width:19px;height:19px;min-height:0;flex-shrink:0}.hint,small{font-size:13px;color:#476263}.hint{margin:9px 0}.badge{background:#f7d783;color:#173f3c;font-size:13px;padding:7px 12px;font-weight:700;border-radius:6px}.result{border-left:4px solid #008770;padding:4px 10px;margin-top:12px}.result b{font-size:15px}.result div{font-size:14px}#msg{color:#934020;font-weight:600;font-size:14px;margin:8px 0}canvas{width:100%;height:300px;display:block}table{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}td,th{text-align:left;padding:10px 6px;border-bottom:1px solid #dae3de}th{font-size:12px}td:last-child{text-align:right}section>h2{margin-bottom:10px}.auto{display:flex;flex-wrap:wrap;gap:7px}#history{overflow:auto;max-height:400px}#modes{padding-bottom:4px}button:focus-visible{outline:3px solid #f59638}
+@media(max-width:720px){.grid{grid-template-columns:1fr}canvas{height:260px}section{padding:12px}td,th{padding:7px 4px}#modes{gap:12px}.flex h1{font-size:24px}}
+</style></head>
+<body><header><div class="flex"><div><small>BUILD DAY · LORA</small><h1>RC fox hunt</h1></div><span class="badge" id="mode">FIELD</span></div></header>
+<main>
+<div class="flex" id="modes"><div class="auto"><button id="practice">Practice lap</button><button id="reset">New field round</button></div><div class="auto"><label class="file">Merge JSON<input type="file" id="file" accept=".json,application/json"></label><button id="export">Save JSON</button></div></div>
+<div id="msg" role="status"></div>
+<div class="grid">
+<section><h2>Log a parked car</h2><p class="hint">Use the same southwest origin throughout the round. Record the receiver’s position, never the hiding spot.</p>
+<form id="form">
+
+<div class="pair"><label>East (m)<input id="east" type="number" min="0" max="5000" step="any" inputmode="decimal" required></label><label>North (m)<input id="north" type="number" min="0" max="5000" step="any" inputmode="decimal" required></label></div>
+<label>Direct RSSI readings (dBm)<input id="rssi" placeholder="-85, -83, -86" autocomplete="off"></label>
+<p class="hint">Use distinct fox messages at this stop. Leave blank for no verified direct packets.</p>
+<label class="check"><input type="checkbox" id="verified">I checked the fox ID and direct path for every reading.</label>
+<button class="main" style="width:100%">Add stop</button></form>
+<p class="hint">Manual entry and file import only. Save before closing or switching rounds. Results stay in this tab until exported.</p></section>
+<section><div class="flex"><h2>Search area</h2><small id="count"></small></div><canvas id="map" aria-label="Local stop positions with strongest median RSSI per car circled. See the stop list below."></canvas><p class="hint">North is up. Numbers mark stop order. A ring marks the strongest stop. × means no verified reading.</p><div id="summary"></div></section>
+</div>
+<section><div class="flex"><h2>Stops</h2><button id="undo">Undo last stop</button></div><div id="history"><table><thead><tr><th>#</th><th>Car</th><th>East m</th><th>North m</th><th>Packets</th><th>Median dBm</th></tr></thead><tbody id="list"></tbody></table></div></section>
+<p class="hint">Signal strength can change with terrain, reflections and antenna angle. The strongest stop is a baseline, not a confirmed location.</p>
+</main>
+
+<script src="capture/stops.js"></script>
+<script src="model/search.js"></script>
+<script src="demo/field.js"></script></body></html>

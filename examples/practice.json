@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "mode": "practice",
+  "stops": [
+    {"car": 1, "east_m": 0,  "north_m": 0,  "direct_dbm": [-93, -90, -92]},
+    {"car": 1, "east_m": 30, "north_m": 0,  "direct_dbm": [-81, -84, -82]},
+    {"car": 1, "east_m": 30, "north_m": 20, "direct_dbm": [-75, -71, -73]},
+    {"car": 1, "east_m": 0,  "north_m": 20, "direct_dbm": [-88, -87, -85]}
+  ]
+}
