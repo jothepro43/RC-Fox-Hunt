@@ -1,0 +1,11 @@
+[
+  {"name":"range test, zero hop",        "packet":{"fromId":"!f0","port":"RANGE_TEST_APP","hopStart":0,"hopLimit":0,"rxRssi":-40},"dbm":-40},
+  {"name":"text, no hop used",           "packet":{"fromId":"!f0","port":"TEXT_MESSAGE_APP","hopStart":3,"hopLimit":3,"rxRssi":-71},"dbm":-71},
+  {"name":"zero hop, not a range test",  "packet":{"fromId":"!f0","port":"TEXT_MESSAGE_APP","hopStart":0,"hopLimit":0,"rxRssi":-71},"dbm":null},
+  {"name":"relayed once",                "packet":{"fromId":"!f0","port":"TEXT_MESSAGE_APP","hopStart":3,"hopLimit":2,"rxRssi":-71},"dbm":null},
+  {"name":"relayed until no hops left",  "packet":{"fromId":"!f0","port":"RANGE_TEST_APP","hopStart":1,"hopLimit":0,"rxRssi":-71},"dbm":null},
+  {"name":"hop fields missing",          "packet":{"fromId":"!f0","port":"RANGE_TEST_APP","rxRssi":-71},"dbm":null},
+  {"name":"another node",                "packet":{"fromId":"!aa","port":"RANGE_TEST_APP","hopStart":0,"hopLimit":0,"rxRssi":-40},"dbm":null},
+  {"name":"came through the internet",   "packet":{"fromId":"!f0","port":"RANGE_TEST_APP","hopStart":0,"hopLimit":0,"rxRssi":-40,"viaMqtt":true},"dbm":null},
+  {"name":"no signal reading",           "packet":{"fromId":"!f0","port":"RANGE_TEST_APP","hopStart":0,"hopLimit":0,"rxRssi":0},"dbm":null}
+]

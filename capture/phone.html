@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Fox hunt</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#eff2e9;color:#143438;font:17px/1.4 "Segoe UI",system-ui,sans-serif}
+header{background:#103437;color:#fffdf6;padding:14px 16px;display:flex;justify-content:space-between;align-items:center;gap:12px}h1{font-size:22px;margin:0}#radio{font-size:15px;text-align:right}
+main{max-width:560px;margin:auto;padding:14px}section{background:#fffef9;border:1px solid #d6ddd1;border-radius:12px;padding:16px;margin-bottom:12px}h2{font-size:18px;margin:0 0 8px}p{margin:6px 0}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}label{font-weight:600;font-size:15px}input{display:block;width:100%;font:inherit;font-size:22px;padding:10px;margin-top:4px;border:1px solid #a3b9af;border-radius:8px;background:#fff;color:inherit}
+button,.btn{font:inherit;font-weight:600;min-height:50px;padding:10px 14px;border-radius:8px;border:1px solid #a3b9af;background:#fff;color:inherit;width:100%;text-align:center;text-decoration:none;display:block}button.main{background:#006759;color:#fff;border:0;font-size:20px;min-height:62px;margin-top:12px}button:disabled{opacity:.45}
+#big{font-size:34px;font-weight:700;font-variant-numeric:tabular-nums}#msg{color:#934020;font-weight:600}.soft{color:#476263;font-size:15px}table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}td,th{text-align:left;padding:8px 4px;border-bottom:1px solid #dae3de}td:last-child,th:last-child{text-align:right}[hidden]{display:none!important}
+</style></head><body>
+<header><h1>Fox hunt</h1><div id="radio">Connecting…</div></header>
+<main>
+<div id="msg" role="alert"></div>
+<section id="setup"><h2 id="title">Stop 1</h2><form id="form"><div class="two"><label>East (m)<input id="east" type="number" inputmode="decimal" min="0" max="5000" step="any" required></label><label>North (m)<input id="north" type="number" inputmode="decimal" min="0" max="5000" step="any" required></label></div><button class="main" id="go">Start stop</button></form><p class="soft">Set the radio down, antenna upright, and step back before you start.</p></section>
+<section id="live" hidden><h2>Listening. Keep still.</h2><div id="big"></div><p id="got" class="soft"></p><div class="two"><button id="finish">Finish now</button><button id="cancel">Cancel stop</button></div></section>
+<section><h2>Search area</h2><p id="area"></p><button id="edit">Change</button>
+<form id="areaform" hidden><div class="two"><label>East side (m)<input id="wide" type="number" inputmode="decimal" min="5" max="5000" step="any" required></label><label>North side (m)<input id="tall" type="number" inputmode="decimal" min="5" max="5000" step="any" required></label></div><p class="soft">Measured from the southwest corner, (0, 0). The fox must be inside this area.</p><div class="two"><button>Save area</button><button type="button" id="keep">Cancel</button></div></form></section>
+<section><h2>Next stop</h2><p id="next"></p><button id="use" hidden>Use this stop</button></section>
+<section><h2>Model's guess</h2><p id="guess" class="soft"></p><button id="reveal">Show guess</button></section>
+<section><h2>Stops</h2><table><thead><tr><th>#</th><th>East, north</th><th>Packets</th><th>Median</th></tr></thead><tbody id="list"></tbody></table><div class="two" style="margin-top:12px"><button id="undo">Undo last</button><a class="btn" href="/export.json">Save JSON</a></div><button id="new" style="margin-top:10px">New round</button><p class="soft" id="round"></p></section>
+</main>
+<script src="/search.js"></script><script>
+const $=id=>document.getElementById(id);let state=null,shown='',result=null,reveal=false,sure=0;
+function render(s){
+  state=s;const f=s.fox,a=s.active;
+  $('radio').textContent={off:'Radio not connected',settling:'Radio settling…',ready:f?`Fox ${f.dbm} dBm, ${Math.round(f.age)} s ago`:'No fox heard yet'}[s.radio];
+  $('setup').hidden=!!a;$('live').hidden=!a;$('go').disabled=s.radio!=='ready';$('title').textContent='Stop '+(s.stops.length+1);
+  if(a){$('big').textContent=`${a.direct_dbm.length} of ${s.target}`;$('got').textContent=`At (${a.east_m}, ${a.north_m}) m. ${a.direct_dbm.map(x=>x+' dBm').join(', ')||'Nothing yet'}. ${a.left} s left.`}
+  $('undo').disabled=$('new').disabled=!!a||!s.stops.length;
+  const c=s.course,key=s.round+JSON.stringify([s.stops,c]);if(key===shown)return;
+  if(shown&&!shown.startsWith(s.round))reveal=false;shown=key;
+  result=estimate(s.stops,{course:c})[0]||null;
+  // Same limits locate() uses: the area grows to include any stop outside it.
+  const w=Math.max(c.east_m,...s.stops.map(p=>p.east_m)),h=Math.max(c.north_m,...s.stops.map(p=>p.north_m));
+  $('area').textContent=`${c.east_m} m east by ${c.north_m} m north.`+(w>c.east_m||h>c.north_m?` Stretched to ${w} by ${h} m because a stop is outside it.`:'');const n=result&&result.next;
+  $('next').textContent=n?`(${n.east_m}, ${n.north_m}) m. ${result.reason}`:s.stops.length?'No untested stops left.':`Do the four corners first: (0, 0), (${c.east_m}, 0), (${c.east_m}, ${c.north_m}), (0, ${c.north_m}).`;
+  $('use').hidden=!n;$('round').textContent='Saved on the board as '+s.round;
+  $('list').replaceChildren(...s.stops.map((p,i)=>{const r=document.createElement('tr'),m=median(p.direct_dbm);for(const v of [i+1,`${p.east_m}, ${p.north_m}`,p.direct_dbm.length,m===null?'none':m]){const d=document.createElement('td');d.textContent=v;r.append(d)}return r}));
+  guess();
+}
+function guess(){const g=result&&result.guess;$('reveal').hidden=!g||reveal;
+  $('guess').textContent=!g?'Needs three stops with a signal.':reveal?`(${g.east_m}, ${g.north_m}) m, probably within ${g.radius_m} m.`:'Ready. Write down your own guess first.'}
+async function call(path,body){
+  try{const r=await fetch(path,body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{}),d=await r.json();if(!r.ok)throw Error(d.error);if(body)$('msg').textContent='';render(d);return true}
+  catch(e){if(body)$('msg').textContent=e.message;else $('radio').textContent='Board not reachable';return false}
+}
+$('form').onsubmit=async e=>{e.preventDefault();if(await call('/api/start',{east_m:$('east').valueAsNumber,north_m:$('north').valueAsNumber}))$('form').reset()};
+$('finish').onclick=()=>call('/api/finish',{});$('cancel').onclick=()=>call('/api/cancel',{});$('undo').onclick=()=>call('/api/undo',{});
+$('new').onclick=()=>{if(Date.now()-sure>4000){sure=Date.now();$('new').textContent='Tap again to start a new round';setTimeout(()=>$('new').textContent='New round',4000);return}sure=0;call('/api/new',{})};
+$('use').onclick=()=>{$('east').value=result.next.east_m;$('north').value=result.next.north_m;scrollTo(0,0)};
+const area=open=>{$('areaform').hidden=!open;$('edit').hidden=open};
+$('edit').onclick=()=>{if(!state)return;$('wide').value=state.course.east_m;$('tall').value=state.course.north_m;area(true)};$('keep').onclick=()=>area(false);
+$('areaform').onsubmit=async e=>{e.preventDefault();if(await call('/api/course',{east_m:$('wide').valueAsNumber,north_m:$('tall').valueAsNumber}))area(false)};
+$('reveal').onclick=()=>{reveal=true;guess()};
+(async function poll(){await call('/api/state');setTimeout(poll,1000)})();
+</script></body></html>
